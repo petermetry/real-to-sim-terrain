@@ -1,0 +1,92 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[british]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\usepackage[margin=25mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\emergencystretch=2em
+\graphicspath{{../figures/}{figures/}}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.8}
+% ---- text ----
+\title{From drone photos of a quarry to a planetary driving test}
+\author{Peter Metry}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+Simulated test sites for rovers are usually invented. I built one from reality: 31 drone photographs of the Wietrznia quarry in Kielce, Poland, become a terrain model of $152\times152$~m with \SI{15}{cm} cells. Plants are removed, and rocks and craters are added in the numbers known from Mars and the Moon. Photographs that were left out of the reconstruction correlate with views rendered from the model at 0.93 to 0.96. The result is exported as a Gazebo world and used to test driving software in the loop. On the bare site it reached the goal in nearly every drive. With rocks on 10\,\% of the ground, a larger safety margin made it collide more often instead of less, 17 times in 24 drives. The test had exposed a mistake in the planner. After the fix, the same margin gave one collision in 24 drives.
+\end{abstract}
+
+\section{Why start from real data}
+Procedural terrain has the statistics its author gave it. A real site has structure that nobody would think of adding: a quarry face, a ramp worn by vehicles, heaps of rubble that slope at the angle of repose. On the other hand, no terrestrial site has the surface of the Moon or Mars. It has bushes and paths, and a reconstruction from the air cannot resolve the rocks that stop a rover.
+
+The open challenge suggests combining both: reconstruct a real site in 3D, enrich it with rocks, and use it to validate software in the loop.
+
+\section{Reconstruction}
+The photographs are part of a public data set recorded with a DJI drone~\cite{wietrznia}. I use 31 of its 225 images, taken about \SI{95}{m} above the ground around the quarry, reduced to a width of 1600 pixels (\SI{8}{cm} per pixel).
+
+\paragraph{Camera poses.} Structure from motion with COLMAP~\cite{schoenberger2016} registers all 31 images with 14\,646 points and a mean reprojection error of 0.61 pixels. A similarity transform~\cite{umeyama1991} between the camera positions and the positions in the image headers gives scale and orientation. The median residual is \SI{1.4}{m}, which is what the GPS of a small drone delivers.
+
+\paragraph{Surface.} Thirty-nine image pairs are rectified and matched with semi-global matching~\cite{hirschmuller2008}. Every pair gives a height for each cell it sees, and the median over all pairs is kept if at least three agree to see the cell. This covers 91\,\% of the area. The spread between pairs is \SI{11}{cm} (median). Compared with the points from structure from motion, which are triangulated independently of the dense matching, the median difference is \SI{12}{cm}.
+
+\paragraph{Check with photographs.} Three photographs near the centre took no part in the dense matching. I rendered the model from their camera poses and compared the result with the photographs (Fig.~\ref{fig:views}a,\,b). The correlation coefficients of the grey values are 0.94, 0.96 and 0.93.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{pipeline}
+\caption{Top: colour mosaic with the camera positions and the simulated site (yellow), shaded surface, and spread between image pairs. Bottom: the $64\times64$~m site as reconstructed, without plants, and with rocks and craters.}\label{fig:pipe}\end{figure}
+
+\section{From quarry to planet}
+\paragraph{Plants.} A cell belongs to a plant if it is green and stands above the surroundings, defined by a morphological opening with windows of 2 and \SI{5}{m}. This marks 13\,\% of the area. The holes are filled from the ground around them. Under the largest bushes the result is a smooth patch (Fig.~\ref{fig:pipe}, bottom centre), so the ground there is invented.
+
+\paragraph{Rocks.} The number of rocks follows \citet{golombek1997}, who found that the area covered by rocks larger than $D$ is $k\,e^{-q(k)D}$, with $k$ the total cover. I add rocks from 0.15 to \SI{2}{m} as half-buried ellipsoids for $k$ between 2.5 and 20\,\%. The surface spread of \SI{11}{cm} shows why this is needed: the reconstruction hides everything a rover would call a rock.
+
+\paragraph{Craters and light.} Craters with a power-law size distribution can be added. The colour photographs become a grey albedo map that keeps the light and dark pattern of the real ground, and the site is rendered with Hapke's reflectance~\cite{hapke2012} and a black sky (Fig.~\ref{fig:views}c).
+
+\paragraph{Gazebo.} The site is written as a world file with a 16-bit height map, a ground texture and one static ellipsoid per rock above \SI{30}{cm} (866 rocks for $k=0.1$). The height map deviates from the model by \SI{2.4}{cm} (RMS). I checked that the file is well-formed and that the heights read back correctly. I have not yet driven in it with Gazebo; the tests below use my own simulator on the same surface.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{views}
+\caption{(a) A photograph that was kept out of the dense reconstruction, (b) the model rendered from the same position, (c) a rover's view of the enriched site in lunar light.}\label{fig:views}\end{figure}
+
+\section{Driving test}
+The software under test is a common design. A stereo camera at \SI{1.2}{m} height gives noisy depth up to \SI{9}{m}. The points fill an elevation map with \SI{20}{cm} cells, cells with a step above \SI{18}{cm} or a slope above \SI{22}{\degree} are hazards, and a shortest-path search~\cite{dijkstra1959} plans to the goal after every metre. Obstacles are grown by a safety margin of 0, 0.2 or \SI{0.4}{m}. The simulated rover then drives on the true surface. A drive ends in a collision if anything under the body of $0.9\times0.7$~m stands more than \SI{22}{cm} above the plane of the wheels.
+
+Each setting is tested on 24 drives of 28 to \SI{42}{m}, between points that are connected on the site without rocks. Any failure therefore comes from the rocks.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{sil}
+\caption{(a) The same drive with the two versions of the planner. (b,\,c) Outcome of 24 drives per point.}\label{fig:sil}\end{figure}
+
+\begin{table}[t]\centering\small\caption{Drives that reached the goal / ended in a collision, out of 24. The rest took more than \SI{130}{m}.}\label{tab:s}
+\begin{tabular}{lccccc}\toprule
+rocks cover & no margin & \multicolumn{2}{c}{margin \SI{0.2}{m}} & \multicolumn{2}{c}{margin \SI{0.4}{m}}\\
+& & before & after the fix & before & after the fix\\\midrule
+0 & 24 / 0 & 24 / 0 & 24 / 0 & 22 / 0 & 23 / 0\\
+2.5\,\% & 24 / 0 & 24 / 0 & 23 / 0 & 21 / 0 & 23 / 0\\
+5\,\% & 23 / 1 & 24 / 0 & 24 / 0 & 18 / 3 & 23 / 0\\
+10\,\% & 17 / 7 & 14 / 5 & 17 / 4 & 7 / 17 & 20 / 1\\
+20\,\% & 7 / 17 & 4 / 20 & 1 / 21 & 0 / 24 & 6 / 14\\\bottomrule
+\end{tabular}\end{table}
+
+\paragraph{What the bare site shows.} Nothing. All versions of the software reach the goal in 22 to 24 of 24 drives and never collide (Table~\ref{tab:s}). Up to 2.5\,\% of rocks nothing changes.
+
+\paragraph{What the rocks show.} From 5\,\% on, the version with the largest safety margin is the worst. With 10\,\% of rocks it collides in 17 of 24 drives, against 7 without any margin. This made no sense until I looked at the planner. It gave every hazardous cell the same high cost, whether the cell held a rock or only lay within the margin around one. With many rocks and a wide margin the margins grow together and close every gap. All ways then cost the same, and the shortest one leads straight over the rocks.
+
+\paragraph{The fix.} The rocks themselves now cost ten times as much as before, and the margin adds a smaller cost that falls to zero at its outer edge. The planner prefers to keep its distance and squeezes through a gap when there is no other way. With 10\,\% of rocks and a margin of \SI{0.4}{m}, collisions drop from 17 to 1 (Fig.~\ref{fig:sil}).
+
+With 20\,\% of rocks all versions fail in most drives. I did not analyse these failures further. A rover with \SI{18}{cm} of clearance is probably the wrong vehicle for such a place.
+
+The mistake is an ordinary one, and a review of the code might have found it. It stayed invisible in every test on the reconstructed site alone, which is the practical argument for enriching real terrain before using it for validation. Twenty-four drives per setting are enough to see effects of this size, and not enough to compare versions that differ by two or three drives.
+
+\section{Limits}
+Colour separates plants from ground here because it was spring and the quarry is pale; dry grass would stay. The step from the Earth's surface to a planetary one changes rocks, craters and light, and leaves the large shapes terrestrial. Rocks are placed at random, while real ones gather at the foot of slopes and around craters. The rover is a footprint without wheels or suspension, and it knows its position exactly.
+
+The code, the reconstructed site and the Gazebo world are at \url{https://github.com/petermetry/real-to-sim-terrain}. The photographs belong to Tomasz Nycz and are available under the MIT licence from the original repository~\cite{wietrznia}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}
