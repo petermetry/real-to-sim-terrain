@@ -1,0 +1,1 @@
+`site.npz` holds the reconstructed site: ground height without plants (`z`), surface with plants (`dsm`), colour (`col`), plant mask (`plants`) and cell size (`res`). It was computed from photos by Tomasz Nycz, https://github.com/merkato/odm_wietrznia, MIT License, Copyright (c) 2019 Tomasz Nycz.
