@@ -101,6 +101,13 @@ for di, dj in ((0, 1), (1, 0), (1, 1), (1, -1)):
 _I, _J, _D = (np.concatenate([e[k] for e in _E]) for k in range(3))
 
 
+def _border(w):
+    k = int(np.ceil(w / G))
+    m = np.ones((NG, NG), bool)
+    m[k:-k, k:-k] = False
+    return m
+
+
 def route(cost, s, g):
     c = cost.ravel()
     D, P = dijkstra(
@@ -132,8 +139,9 @@ def footprint(ter, p, yaw):
     return r.max() - np.percentile(r, 20), np.degrees(np.arctan(np.hypot(c[0], c[1])))
 
 
-def drive(ter, s, g, inflate, seed, step=1.0, limit=130.0, graded=False):
+def drive(ter, s, g, inflate, seed, step=1.0, limit=130.0, graded=False, edge=0.0, watch=None):
     """graded=False: the safety margin costs as much as the obstacle itself.  graded=True: the margin costs less with distance, the obstacle much more.
+    edge: width [m] of a strip along the border of the site that the planner must not use.
     Returns outcome ('goal', 'collision', 'no path', 'too long'), length, path."""
     r = np.random.default_rng(seed)
     M = Map()
@@ -161,11 +169,14 @@ def drive(ter, s, g, inflate, seed, step=1.0, limit=130.0, graded=False):
         )
         c0 = cell(p)
         i, j = divmod(c0, NG)
+        if edge:
+            cost[_border(edge)] = 600.0
         cost[max(0, i - 2) : i + 3, max(0, j - 2) : j + 3] = np.minimum(
             cost[max(0, i - 2) : i + 3, max(0, j - 2) : j + 3], 3.0
         )
         q = route(cost, c0, cell(g))
         P = np.array([centre(k) for k in q])
+        watch and watch(p, yaw, hz, seen, P, np.array(path), L)
         d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
         k = int(np.searchsorted(d, step)) + 1
         if all(cost.ravel()[q[1:4]] >= 60):
