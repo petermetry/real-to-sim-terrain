@@ -21,7 +21,7 @@
 \maketitle
 
 \begin{abstract}\noindent
-Simulated test sites for rovers are usually invented. I built one from reality: 31 drone photographs of the Wietrznia quarry in Kielce, Poland, become a terrain model of $152\times152$~m with \SI{15}{cm} cells. Plants are removed, and rocks and craters are added in the numbers known from Mars and the Moon. Photographs that were left out of the reconstruction correlate with views rendered from the model at 0.93 to 0.96. The result is exported as a Gazebo world and used to test driving software in the loop. On the bare site it reached the goal in nearly every drive. With rocks on 10\,\% of the ground, a larger safety margin made it collide more often instead of less, 17 times in 24 drives. The test had exposed a mistake in the planner. After the fix, the same margin gave one collision in 24 drives.
+Simulated test sites for rovers are usually invented. I built one from reality: 31 drone photographs of the Wietrznia quarry in Kielce, Poland, become a terrain model of $152\times152$~m with \SI{15}{cm} cells. Plants are removed, and rocks and craters are added in the numbers known from Mars and the Moon. Photographs that were left out of the reconstruction correlate with views rendered from the model at 0.93 to 0.96. The result is exported as a Gazebo world and used to test driving software in the loop. On the bare site it reached the goal in nearly every drive. With rocks on 10\,\% of the ground, a larger safety margin made it collide more often instead of less, 17 times in 24 drives. The test had exposed a mistake in the planner. After the fix, the same margin gave one collision in 24 drives. Repeating the routes in Gazebo with rigid-body physics exposed a second mistake: the planner used the outermost strip of the site, and 4 of 12 routes went over the edge. With a border that it must not enter, 13 of 13 routes were driven to the goal.
 \end{abstract}
 
 \section{Why start from real data}
@@ -48,7 +48,7 @@ The photographs are part of a public data set recorded with a DJI drone~\cite{wi
 
 \paragraph{Craters and light.} Craters with a power-law size distribution can be added. The colour photographs become a grey albedo map that keeps the light and dark pattern of the real ground, and the site is rendered with Hapke's reflectance~\cite{hapke2012} and a black sky (Fig.~\ref{fig:views}c).
 
-\paragraph{Gazebo.} The site is written as a world file with a 16-bit height map, a ground texture and one static ellipsoid per rock above \SI{30}{cm} (866 rocks for $k=0.1$). The height map deviates from the model by \SI{2.4}{cm} (RMS). I checked that the file is well-formed and that the heights read back correctly. I have not yet driven in it with Gazebo; the tests below use my own simulator on the same surface.
+\paragraph{Gazebo.} The site is written as a world file with a 16-bit height map, a ground texture and one static ellipsoid per rock above \SI{30}{cm} (866 rocks for $k=0.1$). The height map deviates from the model by \SI{2.4}{cm} (RMS). The tests of the next section use my own simulator on the same surface, which is faster. Section~\ref{sec:gz} repeats the routes in Gazebo.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{views}
 \caption{(a) A photograph that was kept out of the dense reconstruction, (b) the model rendered from the same position, (c) a rover's view of the enriched site in lunar light.}\label{fig:views}\end{figure}
@@ -82,8 +82,20 @@ With 20\,\% of rocks all versions fail in most drives. I did not analyse these f
 
 The mistake is an ordinary one, and a review of the code might have found it. It stayed invisible in every test on the reconstructed site alone, which is the practical argument for enriching real terrain before using it for validation. Twenty-four drives per setting are enough to see effects of this size, and not enough to compare versions that differ by two or three drives.
 
+\section{The same routes in Gazebo}\label{sec:gz}
+My simulator puts the rover on the surface and checks for contact. It has no dynamics. I therefore took routes that the fixed software drove to the goal, with the rocks of the exported world ($k=0.1$) and a margin of \SI{0.4}{m}, and drove them again in Gazebo Sim~8. Of 24 start points eight lie on a rock and were left out. The rover there has four driven wheels, a side beam that turns freely on one side to keep all wheels on the ground, and a mass distribution, and it moves at \SI{0.45}{m/s} under lunar gravity with a friction coefficient of 0.8. A simple controller steers it along the planned line.
+
+\begin{figure}[t]\centering\includegraphics[width=.95\linewidth]{gazebo}
+\caption{(a) The rover in Gazebo and (b) the view of its camera. (c) Routes planned by the software of Table~\ref{tab:s}; dashed drives left the site at the crosses. (d) Routes planned with a border of \SI{1.2}{m} that the planner must not enter.}\label{fig:gz}\end{figure}
+
+The first attempt ended badly for four of the 12 routes: the rover left the site over its edge (Fig.~\ref{fig:gz}c). The planner had led it along the outermost strip of the map. In my simulator this does no harm, since the ray caster and the wheels continue the last row of heights outwards, and such a drive counted as a success in Table~\ref{tab:s}. In Gazebo there is nothing to drive on.
+
+I then gave the planner a border of \SI{1.2}{m} that it must not enter and planned the 16 routes again. One hit a rock after \SI{30}{cm} and two took too long. All 13 that reached the goal in my simulator also reach it in Gazebo (Fig.~\ref{fig:gz}d). They are 44 to \SI{112}{m} long, \SI{762}{m} in total. The rover stays within \SI{6}{cm} of the planned line in the median, and tilts by up to \SI{25}{\degree}.
+
+Both simulators agree wherever both have ground, so the simple one was good enough to compare versions of the planner. It took the second one to show an assumption that I had built into the first.
+
 \section{Limits}
-Colour separates plants from ground here because it was spring and the quarry is pale; dry grass would stay. The step from the Earth's surface to a planetary one changes rocks, craters and light, and leaves the large shapes terrestrial. Rocks are placed at random, while real ones gather at the foot of slopes and around craters. The rover is a footprint without wheels or suspension, and it knows its position exactly.
+Colour separates plants from ground here because it was spring and the quarry is pale; dry grass would stay. The step from the Earth's surface to a planetary one changes rocks, craters and light, and leaves the large shapes terrestrial. Rocks are placed at random, while real ones gather at the foot of slopes and around craters. The rover knows its position exactly. The ground in Gazebo is rigid, so wheels do not sink in or slip as they would in soil.
 
 The code, the reconstructed site and the Gazebo world are at \url{https://github.com/petermetry/real-to-sim-terrain}. The photographs belong to Tomasz Nycz and are available under the MIT licence from the original repository~\cite{wietrznia}.
 
