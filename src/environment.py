@@ -141,7 +141,10 @@ def export_gazebo(folder, z, alb, rocks, dmin=0.30, n=513, sun=(140, 25)):
     lo, hi = float(g.min()), float(g.max())
     H = np.round((g - lo) / (hi - lo) * 65535).astype(np.uint16)
     cv2.imwrite(f"{folder}/height.png", H[::-1])
-    cv2.imwrite(f"{folder}/ground.png", np.clip(alb[::-1] / 0.24 * 255, 0, 255).astype(np.uint8))
+    # Gazebo reads a grey picture as red only, so the texture needs three channels; the normal map is flat
+    q = np.clip(alb[::-1] / 0.24 * 255, 0, 255).astype(np.uint8)
+    cv2.imwrite(f"{folder}/ground.png", cv2.merge([q, q, q]))
+    cv2.imwrite(f"{folder}/normal.png", np.full((16, 16, 3), (255, 128, 128), np.uint8))
     s = sun_vector(*sun)
     L = 2 * HALF
     X = []
@@ -163,7 +166,7 @@ def export_gazebo(folder, z, alb, rocks, dmin=0.30, n=513, sun=(140, 25)):
     <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
     <scene><ambient>0.02 0.02 0.02 1</ambient><background>0 0 0 1</background><shadows>true</shadows><sky></sky></scene>
     <light type="directional" name="sun"><cast_shadows>true</cast_shadows><diffuse>1 1 0.97 1</diffuse><specular>0.05 0.05 0.05 1</specular><direction>{-s[0]:.4f} {-s[1]:.4f} {-s[2]:.4f}</direction></light>
-    <model name="terrain"><static>true</static><link name="link"><collision name="c">{hm("")}</collision><visual name="v">{hm(f"<texture><diffuse>ground.png</diffuse><normal>ground.png</normal><size>{L}</size></texture>")}</visual></link></model>
+    <model name="terrain"><static>true</static><link name="link"><collision name="c">{hm("")}</collision><visual name="v">{hm(f"<texture><diffuse>ground.png</diffuse><normal>normal.png</normal><size>{L}</size></texture>")}</visual></link></model>
 """.replace("<sky></sky>", "") + "\n".join(X) + "\n  </world>\n</sdf>\n"
     open(f"{folder}/wietrznia.sdf", "w").write(w)
     q = H.astype(float) / 65535 * (hi - lo) + lo
