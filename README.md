@@ -54,5 +54,3 @@ To open the world in Gazebo Sim: `cd gazebo && gz sim wietrznia.sdf`. I have che
 ## Credits and limits
 
 Photos: Tomasz Nycz, [odm_wietrznia](https://github.com/merkato/odm_wietrznia), MIT licence. The large shapes stay terrestrial, rocks are placed at random, and the simulated rover knows its position exactly.
-
-The topic is one of the open challenges listed in the SPRING Lab lecture of the course Space Robotic Systems, Sapienza University of Rome.
